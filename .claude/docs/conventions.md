@@ -26,7 +26,9 @@
 ## 타입·데이터
 - 공개 함수에는 타입 힌트를 단다. 내장 제네릭(`list[str]`, `dict[str, int]`)을 쓴다 (`typing.List` 쓰지 않음).
 - **입출력 경계(API 요청·응답, LLM 출력)는 Pydantic v2 모델**로 정의한다 (`schemas.py`).
-  - `_Model`을 상속해 JSON 키와 Python 속성 모두 BE API와 같은 snake_case로 쓴다 (alias 없음).
+  - Python 속성은 snake_case로 쓰고, JSON 키는 BE `AiItineraryRequest`·`AiItineraryResponse`와 같은 camelCase로 맞춘다.
+  - 요청 모델은 `_Input`을 상속한다. camelCase 키만 받고(`alias_generator=to_camel`), 모르는 키는 거부한다(`extra="forbid"`).
+  - 응답 모델은 `_Output`을 상속한다. 내보낼 때만 camelCase 키가 된다 (`serialization_alias`). LLM 출력 검증과 프롬프트 스키마는 snake_case 그대로다.
   - 선택지가 정해진 값은 `Literal`로 정의하고, 문자열은 프론트 화면 라벨과 같게 맞춘다.
 - 모듈 내부 중간 결과(취향 프로필, 비교 결과 등)는 일반 `dict`/`list`로 둔다. 필요해지기 전에 클래스로 만들지 않는다.
 - 파일을 읽고 쓸 때는 항상 `encoding="utf-8"`, JSON 덤프는 `ensure_ascii=False`.

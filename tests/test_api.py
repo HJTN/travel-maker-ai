@@ -35,15 +35,19 @@ def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
-def test_creates_itinerary_in_snake_case(client):
+def test_creates_itinerary_in_be_camel_case(client):
+    # 응답 키는 BE AiItineraryResponse(camelCase)와 같다
     use(fake(GOOD))
     res = client.post("/itineraries", json=BODY)
 
     assert res.status_code == 200
     first = res.json()["days"][0]["schedule"][0]
-    assert first["picked_by"] == ["me"] and first["end_time"] == "11:30"
+    assert first["pickedBy"] == ["me"] and first["endTime"] == "11:30"
+    assert "picked_by" not in first and "end_time" not in first
     assert first["place"]["name"] == "센소지"  # 후보 데이터로 덮어쓴 값
     assert "separate" not in first  # null 필드는 빼고 보낸다
+    group = res.json()["days"][0]["schedule"][2]["separate"][0]
+    assert group["participantIds"] == ["me"]
 
 
 def test_invalid_request_is_422(client):
@@ -76,7 +80,7 @@ def test_unsupported_city(client):
 def test_unknown_quiz_key_is_422(client):
     use(fake(GOOD))
     bad = copy.deepcopy(BODY)
-    bad["participants"][0]["answers"][0]["selected_option_keys"] = ["SCENIC_PHOTO"]
+    bad["participants"][0]["quizSelections"]["Q_PLACE"] = ["SCENIC_PHOTO"]
     res = client.post("/itineraries", json=bad)
 
     assert res.status_code == 422
@@ -86,22 +90,22 @@ def test_unknown_quiz_key_is_422(client):
 def test_unknown_question_key_with_empty_options_is_422(client):
     use(fake(GOOD))
     bad = copy.deepcopy(BODY)
-    bad["participants"][0]["answers"].append({"question_key": "Q_BOGUS", "selected_option_keys": []})
+    bad["participants"][0]["quizSelections"]["Q_BOGUS"] = []
     res = client.post("/itineraries", json=bad)
 
     assert res.status_code == 422
     assert "Q_BOGUS" in res.text
 
 
-def test_camel_case_key_is_422(client):
+def test_snake_case_key_is_422(client):
     use(fake(GOOD))
-    res = client.post("/itineraries", json={**BODY, "specialRequests": "x"})
+    res = client.post("/itineraries", json={**BODY, "special_requests": "x"})
     assert res.status_code == 422
 
 
 def test_unknown_option_key_is_422(client):
     use(fake(GOOD))
-    res = client.post("/itineraries", json={**BODY, "options": {"maxSeparateBlocksPerDay": 2}})
+    res = client.post("/itineraries", json={**BODY, "options": {"max_separate_blocks_per_day": 2}})
     assert res.status_code == 422
 
 

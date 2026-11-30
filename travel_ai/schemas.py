@@ -1,13 +1,15 @@
 """AI 일정 생성 API 입출력 형식.
 
-JSON 키는 BE API 와 같은 snake_case 로 주고받는다 (Python 필드명 그대로).
+요청·응답 JSON 키는 BE 의 AiItineraryRequest / AiItineraryResponse 와 같은 camelCase 다
+(start_date → startDate, end_time → endTime 등). Python 속성은 snake_case 로 쓴다.
 출력 구조는 gdg-frontend/src/data/mockItinerary.js 와 docs/assets 화면 시안을 기준으로 한다.
 """
 
 import datetime as dt
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasGenerator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic.alias_generators import to_camel
 
 from .quiz import build_profile
 
@@ -18,9 +20,17 @@ class _Model(BaseModel):
 
 # ---------- 입력 ----------
 
-# 입력 모델은 모르는 키를 422로 거부한다. camelCase 키나 오타가 조용히 기본값으로 처리되는 것을 막기 위해서다.
-# (출력 모델은 LLM 출력 검증용이라 forbid 하지 않는다.)
-_FORBID_EXTRA = ConfigDict(extra="forbid")
+
+class _Input(_Model):
+    """API 요청 모델의 공통 부모.
+
+    BE AiItineraryRequest 와 같은 camelCase 키만 받는다.
+    모르는 키는 422로 거부한다. snake_case 키나 오타가 조용히 기본값으로 처리되는 것을 막기 위해서다.
+    (출력 모델은 LLM 출력 검증용이라 forbid 하지 않는다.)
+    """
+
+    model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
+
 
 # 선택지 문자열은 프론트 S05 화면(App.jsx)의 버튼 라벨과 같다.
 Companion = Literal["혼자", "연인", "가족", "친구", "동료"]
@@ -29,55 +39,32 @@ Budget = Literal["50만원 이하", "50만원-100만원", "100만원-200만원",
 Tempo = Literal["여유", "조금 여유", "적당히", "조금 바쁨", "바쁨"]
 
 
-class QuizAnswer(_Model):
-    model_config = _FORBID_EXTRA
-
-    # BE 위키 퀴즈 기준표 v1.0 의 문항·선택지 키 (quiz.QUIZ 참고)
-    question_key: str
-    selected_option_keys: list[str]
-
-
-class Participant(_Model):
-    model_config = _FORBID_EXTRA
-
+class Participant(_Input):
     id: str
     name: str
     quiz_version: Literal["v1.0"] = "v1.0"
-    answers: list[QuizAnswer]
+    # {문항 키: [선택지 키, ...]}. BE 위키 퀴즈 기준표 v1.0 의 키 (quiz.QUIZ 참고)
+    quiz_selections: dict[str, list[str]]
 
     @model_validator(mode="after")
-    def _check_answers(self) -> "Participant":
-        keys = [a.question_key for a in self.answers]
-        if len(keys) != len(set(keys)):
-            dup = next(k for k in keys if keys.count(k) > 1)
-            raise ValueError(f"퀴즈 문항 키가 중복되었습니다: {dup}")
-        build_profile(self.selections())  # 모르는 키면 ValueError
+    def _check_selections(self) -> "Participant":
+        build_profile(self.quiz_selections)  # 모르는 키면 ValueError
         return self
 
-    def selections(self) -> dict[str, list[str]]:
-        """build_profile 에 넘기는 {문항 키: [선택지 키, ...]} 형태."""
-        return {a.question_key: a.selected_option_keys for a in self.answers}
 
-
-class TripConditions(_Model):
-    model_config = _FORBID_EXTRA
-
+class TripConditions(_Input):
     companion: Companion
     transport: Transport
     budget: Budget
     tempo: Tempo
 
 
-class GenerationOptions(_Model):
-    model_config = _FORBID_EXTRA
-
+class GenerationOptions(_Input):
     # 분리 일정이 너무 많아지지 않도록 하루에 둘 수 있는 분리 구간 수
     max_separate_blocks_per_day: int = Field(default=1, ge=0)
 
 
-class ItineraryRequest(_Model):
-    model_config = _FORBID_EXTRA
-
+class ItineraryRequest(_Input):
     destination: str = "일본"
     city: str
     start_date: dt.date
@@ -96,7 +83,7 @@ class ItineraryRequest(_Model):
     @model_validator(mode="after")
     def _check(self) -> "ItineraryRequest":
         if self.end_date < self.start_date:
-            raise ValueError("end_date 는 start_date 이후여야 합니다.")
+            raise ValueError("endDate 는 startDate 이후여야 합니다.")
         ids = [p.id for p in self.participants]
         if len(ids) != len(set(ids)):
             raise ValueError("participants 의 id 가 중복됩니다.")
@@ -108,7 +95,17 @@ class ItineraryRequest(_Model):
 ScheduleMode = Literal["common", "separate", "alternate"]
 
 
-class Place(_Model):
+class _Output(_Model):
+    """API 응답 모델의 공통 부모.
+
+    내보낼 때만 BE AiItineraryResponse 와 같은 camelCase 키를 쓴다.
+    읽을 때(LLM 출력 검증·프롬프트 스키마)는 snake_case 그대로라 프롬프트 규칙 문장을 바꾸지 않아도 된다.
+    """
+
+    model_config = ConfigDict(alias_generator=AliasGenerator(serialization_alias=to_camel))
+
+
+class Place(_Output):
     id: str  # places 데이터의 장소 id
     name: str
     lat: float
@@ -116,7 +113,7 @@ class Place(_Model):
     concept: str  # taxonomy.CONCEPTS 의 소분류
 
 
-class SeparateOption(_Model):
+class SeparateOption(_Output):
     """분리 일정에서 한 그룹이 가는 곳."""
 
     participant_ids: list[str] = Field(min_length=1)
@@ -126,7 +123,7 @@ class SeparateOption(_Model):
     reason: str  # 이 그룹에게 추천한 이유
 
 
-class ScheduleItem(_Model):
+class ScheduleItem(_Output):
     time: str = Field(pattern=r"^\d{2}:\d{2}$")
     end_time: str = Field(pattern=r"^\d{2}:\d{2}$")
     title: str
@@ -152,14 +149,14 @@ class ScheduleItem(_Model):
         return self
 
 
-class Day(_Model):
+class Day(_Output):
     day: int = Field(ge=1)
     date: dt.date
     title: str
     schedule: list[ScheduleItem] = Field(min_length=1)
 
 
-class ItineraryResponse(_Model):
+class ItineraryResponse(_Output):
     destination: str
     city: str
     days: list[Day] = Field(min_length=1)

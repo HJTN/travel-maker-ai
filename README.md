@@ -18,12 +18,12 @@
 
 * **기능 소개**
 
-> 사진 퀴즈 응답(`quiz_version` v1.0, 문항·선택지 키는 BE 위키 퀴즈 기준표와 동일)을 규칙 기반으로 취향 프로필로 바꿉니다. 일정 생성 안에서만 쓰이며 별도 화면용 API는 없습니다.<br/>
+> 사진 퀴즈 응답(`quizVersion` v1.0, 문항·선택지 키는 BE 위키 퀴즈 기준표와 동일)을 규칙 기반으로 취향 프로필로 바꿉니다. 일정 생성 안에서만 쓰이며 별도 화면용 API는 없습니다.<br/>
 > 취향 벡터화·VectorDB 저장은 MVP 이후로 미룹니다.
 
 * **처리 흐름**
 
-> 퀴즈 응답 (`answers`) → 선택지 키 검증 → 컨셉 소분류 취향 프로필
+> 퀴즈 응답 (`quizSelections`) → 선택지 키 검증 → 컨셉 소분류 취향 프로필
 
 ### 2. 동행자 취향 비교 & 갈등 영역 분석
 
@@ -139,45 +139,47 @@ uvicorn travel_ai.api:app --reload      # http://localhost:8000/docs 에서 요�
 | `GET` | `/health` | 상태 확인 |
 | `POST` | `/itineraries` | 동행자 전원의 퀴즈 응답 + S05 조건 → 일정 (S10) |
 
-AI 서버는 아무것도 저장하지 않습니다(Stateless). 저장은 BE가 맡습니다. JSON 키는 모두 snake_case입니다.
+AI 서버는 아무것도 저장하지 않습니다(Stateless). 저장은 BE가 맡습니다. 요청·응답 JSON 키는 BE `AiItineraryRequest`·`AiItineraryResponse`와 같은 camelCase입니다 (`startDate`, `quizSelections`, `endTime`, `pickedBy`, `participantIds` 등). snake_case 키나 모르는 키는 422입니다.
 
 요청 예시 (`examples/tokyo_request.json`):
 
 ```json
 {
   "city": "도쿄",
-  "start_date": "2026-11-03",
-  "end_date": "2026-11-05",
+  "startDate": "2026-11-03",
+  "endDate": "2026-11-05",
   "participants": [
-    {"id": "me", "name": "진수", "answers": [
-        {"question_key": "Q_DESTINATION", "selected_option_keys": ["CITY"]},
-        {"question_key": "Q_PLACE", "selected_option_keys": ["HISTORIC_SITE"]},
-        {"question_key": "Q_TIME", "selected_option_keys": ["EXHIBITION"]},
-        {"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]},
-        {"question_key": "Q_EVENING", "selected_option_keys": ["WINE_BAR"]},
-        {"question_key": "Q_ACCOMMODATION", "selected_option_keys": ["HOTEL_RESORT"]},
-        {"question_key": "Q_EXPERIENCE", "selected_option_keys": ["CRAFT_MAKING"]},
-        {"question_key": "Q_FREE_TIME", "selected_option_keys": ["ALLEY_WALK"]},
-        {"question_key": "Q_RELAXATION", "selected_option_keys": ["HOT_SPRING_SPA"]}
-      ]},
-    {"id": "friend", "name": "민지", "answers": [
-        {"question_key": "Q_DESTINATION", "selected_option_keys": ["SEA"]},
-        {"question_key": "Q_PLACE", "selected_option_keys": ["LANDMARK"]},
-        {"question_key": "Q_TIME", "selected_option_keys": ["NIGHT_VIEW"]},
-        {"question_key": "Q_FOOD", "selected_option_keys": ["MARKET_FOOD"]},
-        {"question_key": "Q_EVENING", "selected_option_keys": ["NIGHT_MARKET"]},
-        {"question_key": "Q_ACCOMMODATION", "selected_option_keys": ["GUESTHOUSE"]},
-        {"question_key": "Q_EXPERIENCE", "selected_option_keys": ["LOCAL_FESTIVAL"]},
-        {"question_key": "Q_FREE_TIME", "selected_option_keys": ["SHOPPING"]},
-        {"question_key": "Q_RELAXATION", "selected_option_keys": ["THEME_PARK"]}
-      ]}
+    {"id": "me", "name": "진수", "quizSelections": {
+        "Q_DESTINATION": ["CITY"],
+        "Q_PLACE": ["HISTORIC_SITE"],
+        "Q_TIME": ["EXHIBITION"],
+        "Q_FOOD": ["CAFE_TOUR"],
+        "Q_EVENING": ["WINE_BAR"],
+        "Q_ACCOMMODATION": ["HOTEL_RESORT"],
+        "Q_EXPERIENCE": ["CRAFT_MAKING"],
+        "Q_FREE_TIME": ["ALLEY_WALK"],
+        "Q_RELAXATION": ["HOT_SPRING_SPA"]
+      }},
+    {"id": "friend", "name": "민지", "quizSelections": {
+        "Q_DESTINATION": ["SEA"],
+        "Q_PLACE": ["LANDMARK"],
+        "Q_TIME": ["NIGHT_VIEW"],
+        "Q_FOOD": ["MARKET_FOOD"],
+        "Q_EVENING": ["NIGHT_MARKET"],
+        "Q_ACCOMMODATION": ["GUESTHOUSE"],
+        "Q_EXPERIENCE": ["LOCAL_FESTIVAL"],
+        "Q_FREE_TIME": ["SHOPPING"],
+        "Q_RELAXATION": ["THEME_PARK"]
+      }}
   ],
   "conditions": {"companion": "친구", "transport": "대중교통", "budget": "50만원-100만원", "tempo": "적당히"}
 }
 ```
 
-* `quiz_version`: 선택, 기본값 `"v1.0"`, v1.0만 허용(다른 값은 422). 알 수 없는 `question_key`·`selected_option_keys`나 중복된 `question_key`는 422입니다.
-* `special_requests`: 선택, 최대 1000자 문자열. 일정 생성 프롬프트에 반영됩니다.
+* `quizSelections`: `{문항 키: [선택지 키, ...]}`. 알 수 없는 문항 키·선택지 키는 422입니다. 퀴즈를 안 한 참여자는 `{}`로 보낼 수 있습니다.
+* `quizVersion`(참여자별): 선택, 기본값 `"v1.0"`, v1.0만 허용(다른 값은 422).
+* `destination`: 선택, 기본값 `"일본"`. `options.maxSeparateBlocksPerDay`: 선택, 기본값 1.
+* `specialRequests`: 선택, 최대 1000자 문자열. 일정 생성 프롬프트에 반영됩니다.
 
 `/itineraries` 응답 (LLM 1회 호출 30~60초(호출당 60초 제한), 규칙 위반 시 최대 3회 시도, 서버 전체 상한 170초 → 초과 시 503 `LLM_UNAVAILABLE`. BE 타임아웃 권장 180초(서버 상한보다 크게). 배포 후 재측정 필요):
 

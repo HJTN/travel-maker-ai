@@ -7,15 +7,15 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage
 
 from travel_ai.generator import ItineraryGenerationError, build_context, build_messages, generate_itinerary
-from travel_ai.schemas import ItineraryRequest, Participant, QuizAnswer
+from travel_ai.schemas import ItineraryRequest, Participant
 
 REQUEST = ItineraryRequest.model_validate({
     "city": "도쿄",
-    "start_date": "2026-11-03",
-    "end_date": "2026-11-03",
+    "startDate": "2026-11-03",
+    "endDate": "2026-11-03",
     "participants": [
-        {"id": "me", "name": "진수", "answers": [{"question_key": "Q_PLACE", "selected_option_keys": ["HISTORIC_SITE"]}, {"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]}, {"question_key": "Q_RELAXATION", "selected_option_keys": ["HOT_SPRING_SPA"]}]},
-        {"id": "friend", "name": "민지", "answers": [{"question_key": "Q_TIME", "selected_option_keys": ["EXHIBITION"]}, {"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]}, {"question_key": "Q_FREE_TIME", "selected_option_keys": ["SHOPPING"]}]},
+        {"id": "me", "name": "진수", "quizSelections": {"Q_PLACE": ["HISTORIC_SITE"], "Q_FOOD": ["CAFE_TOUR"], "Q_RELAXATION": ["HOT_SPRING_SPA"]}},
+        {"id": "friend", "name": "민지", "quizSelections": {"Q_TIME": ["EXHIBITION"], "Q_FOOD": ["CAFE_TOUR"], "Q_FREE_TIME": ["SHOPPING"]}},
     ],
     "conditions": {"companion": "친구", "transport": "대중교통", "budget": "50만원-100만원", "tempo": "여유"},
 })
@@ -132,7 +132,7 @@ def test_invalid_json_fails():
 def test_context_with_participant_without_concepts():
     req = REQUEST.model_copy(update={"participants": [
         REQUEST.participants[0],
-        Participant(id="x", name="숙소만", answers=[QuizAnswer(question_key="Q_ACCOMMODATION", selected_option_keys=["GUESTHOUSE"])]),
+        Participant(id="x", name="숙소만", quizSelections={"Q_ACCOMMODATION": ["GUESTHOUSE"]}),
     ]})
     ctx = build_context(req)
 
@@ -148,7 +148,7 @@ def test_special_requests_only_in_human_message():
 
 
 def test_blank_special_requests_is_treated_as_none():
-    req = ItineraryRequest.model_validate({**REQUEST.model_dump(mode="json"), "special_requests": "   "})
+    req = ItineraryRequest.model_validate({**REQUEST.model_dump(mode="json", by_alias=True), "specialRequests": "   "})
 
     assert req.special_requests is None
     assert "special_requests" not in build_context(req)

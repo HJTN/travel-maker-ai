@@ -5,11 +5,11 @@ from travel_ai.schemas import ItineraryRequest, ItineraryResponse, Participant, 
 
 REQUEST = {
     "city": "도쿄",
-    "start_date": "2026-11-03",
-    "end_date": "2026-11-05",
+    "startDate": "2026-11-03",
+    "endDate": "2026-11-05",
     "participants": [
-        {"id": "me", "name": "나", "answers": [{"question_key": "Q_DESTINATION", "selected_option_keys": ["MOUNTAIN"]}, {"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]}]},
-        {"id": "friend", "name": "동행자 1", "answers": [{"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]}, {"question_key": "Q_FREE_TIME", "selected_option_keys": ["SHOPPING"]}]},
+        {"id": "me", "name": "나", "quizSelections": {"Q_DESTINATION": ["MOUNTAIN"], "Q_FOOD": ["CAFE_TOUR"]}},
+        {"id": "friend", "name": "동행자 1", "quizSelections": {"Q_FOOD": ["CAFE_TOUR"], "Q_FREE_TIME": ["SHOPPING"]}},
     ],
     "conditions": {"companion": "친구", "transport": "대중교통", "budget": "50만원-100만원", "tempo": "적당히"},
 }
@@ -48,19 +48,31 @@ RESPONSE = {
 }
 
 
-def test_request_parses_snake_case_and_defaults():
+def test_request_parses_be_camel_case_and_defaults():
     req = ItineraryRequest.model_validate(REQUEST)
 
     assert req.destination == "일본"
-    assert req.participants[0].selections() == {"Q_DESTINATION": ["MOUNTAIN"], "Q_FOOD": ["CAFE_TOUR"]}
+    assert req.start_date.isoformat() == "2026-11-03"
+    assert req.participants[0].quiz_selections == {"Q_DESTINATION": ["MOUNTAIN"], "Q_FOOD": ["CAFE_TOUR"]}
+    assert req.participants[0].quiz_version == "v1.0"
     assert req.options.max_separate_blocks_per_day == 1
 
 
-def test_request_rejects_camel_case():
-    camel = {**REQUEST, "startDate": REQUEST["start_date"], "endDate": REQUEST["end_date"]}
-    del camel["start_date"], camel["end_date"]
+def test_request_parses_be_ai_itinerary_request_shape():
+    # BE AiItineraryGenerator 가 만드는 요청 그대로: destination·options 포함, 퀴즈 없는 참여자는 빈 맵
+    be = {**REQUEST, "destination": "일본", "options": {"maxSeparateBlocksPerDay": 2},
+          "participants": [REQUEST["participants"][0], {"id": "u2", "name": "참여자", "quizSelections": {}}]}
+    req = ItineraryRequest.model_validate(be)
+
+    assert req.options.max_separate_blocks_per_day == 2
+    assert req.participants[1].quiz_selections == {}
+
+
+def test_request_rejects_snake_case():
+    snake = {**REQUEST, "start_date": REQUEST["startDate"], "end_date": REQUEST["endDate"]}
+    del snake["startDate"], snake["endDate"]
     with pytest.raises(ValidationError):
-        ItineraryRequest.model_validate(camel)
+        ItineraryRequest.model_validate(snake)
 
 
 def test_request_rejects_unknown_condition_value():
@@ -71,7 +83,7 @@ def test_request_rejects_unknown_condition_value():
 
 def test_request_rejects_reversed_dates_and_duplicate_ids():
     with pytest.raises(ValidationError):
-        ItineraryRequest.model_validate({**REQUEST, "end_date": "2026-11-01"})
+        ItineraryRequest.model_validate({**REQUEST, "endDate": "2026-11-01"})
     with pytest.raises(ValidationError):
         ItineraryRequest.model_validate({**REQUEST, "participants": [REQUEST["participants"][0]] * 2})
 
@@ -94,37 +106,35 @@ def test_schedule_item_mode_rules():
         ScheduleItem.model_validate({**base, "time": "9:00", "mode": "common", "place": SENSOJI})
 
 
-def test_participant_answers_to_selections():
-    p = Participant.model_validate({"id": "me", "name": "나", "answers": [
-        {"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]},
-        {"question_key": "Q_TIME", "selected_option_keys": []}]})
+def test_participant_quiz_selections():
+    p = Participant.model_validate({"id": "me", "name": "나", "quizSelections": {"Q_FOOD": ["CAFE_TOUR"], "Q_TIME": []}})
+
     assert p.quiz_version == "v1.0"
-    assert p.selections() == {"Q_FOOD": ["CAFE_TOUR"], "Q_TIME": []}
+    assert p.quiz_selections == {"Q_FOOD": ["CAFE_TOUR"], "Q_TIME": []}
 
 
-def test_participant_rejects_duplicate_question_key():
-    answer = {"question_key": "Q_FOOD", "selected_option_keys": ["CAFE_TOUR"]}
-    with pytest.raises(ValidationError, match="중복"):
-        Participant.model_validate({"id": "me", "name": "나", "answers": [answer, answer]})
+def test_participant_rejects_unknown_quiz_key():
+    with pytest.raises(ValidationError, match="Q_BOGUS"):
+        Participant.model_validate({"id": "me", "name": "나", "quizSelections": {"Q_BOGUS": []}})
 
 
 def test_special_requests_max_1000():
     with pytest.raises(ValidationError):
-        ItineraryRequest.model_validate({**REQUEST, "special_requests": "가" * 1001})
+        ItineraryRequest.model_validate({**REQUEST, "specialRequests": "가" * 1001})
 
 
 def test_unknown_option_key_is_rejected():
     with pytest.raises(ValidationError):
-        ItineraryRequest.model_validate({**REQUEST, "options": {"maxSeparateBlocksPerDay": 2}})
+        ItineraryRequest.model_validate({**REQUEST, "options": {"max_separate_blocks_per_day": 2}})
 
 
-@pytest.mark.parametrize("extra", [{"specialRequests": "x"}, {"quizVersion": "v1.0"}, {"unknown": 1}])
+@pytest.mark.parametrize("extra", [{"special_requests": "x"}, {"quiz_version": "v1.0"}, {"unknown": 1}])
 def test_unknown_top_level_key_is_rejected(extra):
     with pytest.raises(ValidationError):
         ItineraryRequest.model_validate({**REQUEST, **extra})
 
 
 def test_unknown_participant_key_is_rejected():
-    p = {**REQUEST["participants"][0], "quizVersion": "v1.0"}
+    p = {**REQUEST["participants"][0], "quiz_version": "v1.0"}
     with pytest.raises(ValidationError):
         Participant.model_validate(p)
