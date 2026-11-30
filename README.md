@@ -8,7 +8,7 @@
 | :---: | :--- |
 | **프론트엔드** | - |
 | **백엔드** | - |
-| **AI** | - |
+| **AI** | https://travel-maker-ai-426313833570.asia-northeast3.run.app |
 
 ---
 
@@ -18,8 +18,9 @@
 
 * **기능 소개**
 
-> 사진 퀴즈 응답(`quizVersion` v1.0, 문항·선택지 키는 BE 위키 퀴즈 기준표와 동일)을 규칙 기반으로 취향 프로필로 바꿉니다. 일정 생성 안에서만 쓰이며 별도 화면용 API는 없습니다.<br/>
-> 취향 벡터화·VectorDB 저장은 MVP 이후로 미룹니다.
+> 사진 퀴즈 응답(`quizVersion` v1.0, 문항·선택지 키는 BE 위키 퀴즈 기준표와 동일)을 규칙 기반으로 취향 프로필로 바꿉니다.<br/>
+> 일정 생성 안에서만 쓰이며 별도 화면용 API는 없습니다.<br/>
+> (취향 벡터화·VectorDB 저장은 MVP 이후 예정)
 
 * **처리 흐름**
 
@@ -139,64 +140,76 @@ uvicorn travel_ai.api:app --reload      # http://localhost:8000/docs 에서 요�
 | `GET` | `/health` | 상태 확인 |
 | `POST` | `/itineraries` | 동행자 전원의 퀴즈 응답 + S05 조건 → 일정 (S10) |
 
-AI 서버는 아무것도 저장하지 않습니다(Stateless). 저장은 BE가 맡습니다. 요청·응답 JSON 키는 BE `AiItineraryRequest`·`AiItineraryResponse`와 같은 camelCase입니다 (`startDate`, `quizSelections`, `endTime`, `pickedBy`, `participantIds` 등). snake_case 키나 모르는 키는 422입니다.
+> * AI 서버는 아무것도 저장하지 않습니다(Stateless). 저장은 BE가 맡습니다.
+> * 요청·응답 JSON 키는 BE `AiItineraryRequest`·`AiItineraryResponse`와 같은 camelCase입니다.
+>   * `startDate`, `quizSelections`, `endTime`, `pickedBy`, `participantIds` 등
+> * snake_case 키나 모르는 키는 422를 응답합니다.
 
-요청 예시 (`examples/tokyo_request.json`):
+* 요청 예시 (`examples/tokyo_request.json`):
 
-```json
-{
-  "city": "도쿄",
-  "startDate": "2026-11-03",
-  "endDate": "2026-11-05",
-  "participants": [
-    {"id": "me", "name": "진수", "quizSelections": {
-        "Q_DESTINATION": ["CITY"],
-        "Q_PLACE": ["HISTORIC_SITE"],
-        "Q_TIME": ["EXHIBITION"],
-        "Q_FOOD": ["CAFE_TOUR"],
-        "Q_EVENING": ["WINE_BAR"],
-        "Q_ACCOMMODATION": ["HOTEL_RESORT"],
-        "Q_EXPERIENCE": ["CRAFT_MAKING"],
-        "Q_FREE_TIME": ["ALLEY_WALK"],
-        "Q_RELAXATION": ["HOT_SPRING_SPA"]
-      }},
-    {"id": "friend", "name": "민지", "quizSelections": {
-        "Q_DESTINATION": ["SEA"],
-        "Q_PLACE": ["LANDMARK"],
-        "Q_TIME": ["NIGHT_VIEW"],
-        "Q_FOOD": ["MARKET_FOOD"],
-        "Q_EVENING": ["NIGHT_MARKET"],
-        "Q_ACCOMMODATION": ["GUESTHOUSE"],
-        "Q_EXPERIENCE": ["LOCAL_FESTIVAL"],
-        "Q_FREE_TIME": ["SHOPPING"],
-        "Q_RELAXATION": ["THEME_PARK"]
-      }}
-  ],
-  "conditions": {"companion": "친구", "transport": "대중교통", "budget": "50만원-100만원", "tempo": "적당히"}
-}
-```
+  ```json
+  {
+    "city": "도쿄",
+    "startDate": "2026-11-03",
+    "endDate": "2026-11-05",
+    "participants": [
+      {"id": "me", "name": "진수", "quizSelections": {
+          "Q_DESTINATION": ["CITY"],
+          "Q_PLACE": ["HISTORIC_SITE"],
+          "Q_TIME": ["EXHIBITION"],
+          "Q_FOOD": ["CAFE_TOUR"],
+          "Q_EVENING": ["WINE_BAR"],
+          "Q_ACCOMMODATION": ["HOTEL_RESORT"],
+          "Q_EXPERIENCE": ["CRAFT_MAKING"],
+          "Q_FREE_TIME": ["ALLEY_WALK"],
+          "Q_RELAXATION": ["HOT_SPRING_SPA"]
+        }},
+      {"id": "friend", "name": "민지", "quizSelections": {
+          "Q_DESTINATION": ["SEA"],
+          "Q_PLACE": ["LANDMARK"],
+          "Q_TIME": ["NIGHT_VIEW"],
+          "Q_FOOD": ["MARKET_FOOD"],
+          "Q_EVENING": ["NIGHT_MARKET"],
+          "Q_ACCOMMODATION": ["GUESTHOUSE"],
+          "Q_EXPERIENCE": ["LOCAL_FESTIVAL"],
+          "Q_FREE_TIME": ["SHOPPING"],
+          "Q_RELAXATION": ["THEME_PARK"]
+        }}
+    ],
+    "conditions": {"companion": "친구", "transport": "대중교통", "budget": "50만원-100만원", "tempo": "적당히"}
+  }
+  ```
 
 * `quizSelections`: `{문항 키: [선택지 키, ...]}`. 알 수 없는 문항 키·선택지 키는 422입니다. 퀴즈를 안 한 참여자는 `{}`로 보낼 수 있습니다.
 * `quizVersion`(참여자별): 선택, 기본값 `"v1.0"`, v1.0만 허용(다른 값은 422).
 * `destination`: 선택, 기본값 `"일본"`. `options.maxSeparateBlocksPerDay`: 선택, 기본값 1.
 * `specialRequests`: 선택, 최대 1000자 문자열. 일정 생성 프롬프트에 반영됩니다.
+<br/>
 
-`/itineraries` 응답 (Cloud Run 배포 후 측정 약 29초(2026-11-30, 도쿄 3일·2명, 1회 측정). LLM 호출당 60초 제한, 규칙 위반 시 최대 3회 시도, 서버 전체 상한 170초 → 초과 시 503 `LLM_UNAVAILABLE`. 재시도가 겹치면 길어질 수 있으니 BE 타임아웃은 180초(서버 상한보다 크게)를 유지하세요):
-
-| 상태 | `code` | `retryable` | 의미 → 화면 |
-| :---: | :--- | :---: | :--- |
-| 200 | - | - | 일정 생성 성공 → S10 |
-| 400 | `UNSUPPORTED_CITY` | false | 장소 데이터가 없는 도시 (현재 도쿄만) |
-| 422 | - | false | 요청 형식 오류 (FastAPI 기본 형식) |
-| 502 | `GENERATION_FAILED` | true | AI가 3번 시도해도 규칙에 맞는 일정을 못 만듦 → S09 재시도 |
-| 503 | `LLM_UNAVAILABLE` | true | Gemini 과부하·한도 초과·타임아웃 → S09 재시도 |
-| 500 | `LLM_ERROR` | false | API 키 등 설정 문제 |
+* `/itineraries` 응답:
+  * Cloud Run 배포 후 측정 약 29초(2026-11-30, 도쿄 3일·2명, 1회 측정)
+  * LLM 호출당 60초 제한
+  * 규칙 위반 시 최대 3회 시도
+  * 서버 전체 상한 170초 → 초과 시 503 `LLM_UNAVAILABLE`
+  * 재시도가 겹치면 길어질 수 있으니 BE 타임아웃은 180초(서버 상한보다 크게)를 유지하세요.
+  <br/>
+  
+  | 상태 | `code` | `retryable` | 의미 → 화면 |
+  | :---: | :--- | :---: | :--- |
+  | 200 | - | - | 일정 생성 성공 → S10 |
+  | 400 | `UNSUPPORTED_CITY` | false | 장소 데이터가 없는 도시 (현재 도쿄만) |
+  | 422 | - | false | 요청 형식 오류 (FastAPI 기본 형식) |
+  | 502 | `GENERATION_FAILED` | true | AI가 3번 시도해도 규칙에 맞는 일정을 못 만듦 → S09 재시도 |
+  | 503 | `LLM_UNAVAILABLE` | true | Gemini 과부하·한도 초과·타임아웃 → S09 재시도 |
+  | 500 | `LLM_ERROR` | false | API 키 등 설정 문제 |
 
 ---
 
-## ☁️ 배포 (GCP Cloud Run)
+## ☁️ 배포 절차 (GCP Cloud Run)
 
-AI 서버는 BE만 호출하는 서버 간 API라서 **비공개** Cloud Run 서비스로 배포합니다. 리전은 `asia-northeast3`, 요청 타임아웃은 300초입니다 (`/itineraries`가 약 30초, 최대 170초 걸림). 서비스 URL은 README에 적지 않고 BE에 따로 전달합니다.
+AI 서버는 BE만 호출하는 서버 간 API라서 **비공개** Cloud Run 서비스로 배포합니다.<br/>
+리전은 `asia-northeast3`, 요청 타임아웃은 300초입니다 (`/itineraries`가 약 30초, 최대 170초 걸림).<br/>
+서비스 URL은 README에 적지 않고 BE에 따로 전달합니다.
 
 ### 1. GCP 준비 (소유자 계정, 1회)
 
