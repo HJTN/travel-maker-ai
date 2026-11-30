@@ -181,7 +181,7 @@ AI 서버는 아무것도 저장하지 않습니다(Stateless). 저장은 BE가 
 * `destination`: 선택, 기본값 `"일본"`. `options.maxSeparateBlocksPerDay`: 선택, 기본값 1.
 * `specialRequests`: 선택, 최대 1000자 문자열. 일정 생성 프롬프트에 반영됩니다.
 
-`/itineraries` 응답 (LLM 1회 호출 30~60초(호출당 60초 제한), 규칙 위반 시 최대 3회 시도, 서버 전체 상한 170초 → 초과 시 503 `LLM_UNAVAILABLE`. BE 타임아웃 권장 180초(서버 상한보다 크게). 배포 후 재측정 필요):
+`/itineraries` 응답 (Cloud Run 배포 후 측정 약 29초(2026-11-30, 도쿄 3일·2명, 1회 측정). LLM 호출당 60초 제한, 규칙 위반 시 최대 3회 시도, 서버 전체 상한 170초 → 초과 시 503 `LLM_UNAVAILABLE`. 재시도가 겹치면 길어질 수 있으니 BE 타임아웃은 180초(서버 상한보다 크게)를 유지하세요):
 
 | 상태 | `code` | `retryable` | 의미 → 화면 |
 | :---: | :--- | :---: | :--- |
@@ -196,7 +196,7 @@ AI 서버는 아무것도 저장하지 않습니다(Stateless). 저장은 BE가 
 
 ## ☁️ 배포 (GCP Cloud Run)
 
-AI 서버는 BE만 호출하는 서버 간 API라서 **비공개** Cloud Run 서비스로 배포합니다. 리전은 `asia-northeast3`, 요청 타임아웃은 300초입니다 (`/itineraries`가 30~60초 걸림). 서비스 URL은 README에 적지 않고 BE에 따로 전달합니다.
+AI 서버는 BE만 호출하는 서버 간 API라서 **비공개** Cloud Run 서비스로 배포합니다. 리전은 `asia-northeast3`, 요청 타임아웃은 300초입니다 (`/itineraries`가 약 30초, 최대 170초 걸림). 서비스 URL은 README에 적지 않고 BE에 따로 전달합니다.
 
 ### 1. GCP 준비 (소유자 계정, 1회)
 
