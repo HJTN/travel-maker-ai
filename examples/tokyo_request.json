@@ -3,8 +3,28 @@
   "startDate": "2026-11-03",
   "endDate": "2026-11-05",
   "participants": [
-    {"id": "me", "name": "진수", "quizSelections": {"0": [3], "1": [1], "2": [0], "3": [2], "4": [1], "5": [1], "6": [1], "7": [3], "8": [1]}},
-    {"id": "friend", "name": "민지", "quizSelections": {"0": [2], "1": [0], "2": [3], "3": [3], "4": [3], "5": [2], "6": [0], "7": [0], "8": [3]}}
+    {"id": "me", "name": "진수", "quizSelections": {
+        "Q_DESTINATION": ["CITY"],
+        "Q_PLACE": ["HISTORIC_SITE"],
+        "Q_TIME": ["EXHIBITION"],
+        "Q_FOOD": ["CAFE_TOUR"],
+        "Q_EVENING": ["WINE_BAR"],
+        "Q_ACCOMMODATION": ["HOTEL_RESORT"],
+        "Q_EXPERIENCE": ["CRAFT_MAKING"],
+        "Q_FREE_TIME": ["ALLEY_WALK"],
+        "Q_RELAXATION": ["HOT_SPRING_SPA"]
+      }},
+    {"id": "friend", "name": "민지", "quizSelections": {
+        "Q_DESTINATION": ["SEA"],
+        "Q_PLACE": ["LANDMARK"],
+        "Q_TIME": ["NIGHT_VIEW"],
+        "Q_FOOD": ["MARKET_FOOD"],
+        "Q_EVENING": ["NIGHT_MARKET"],
+        "Q_ACCOMMODATION": ["GUESTHOUSE"],
+        "Q_EXPERIENCE": ["LOCAL_FESTIVAL"],
+        "Q_FREE_TIME": ["SHOPPING"],
+        "Q_RELAXATION": ["THEME_PARK"]
+      }}
   ],
   "conditions": {"companion": "친구", "transport": "대중교통", "budget": "50만원-100만원", "tempo": "적당히"}
 }
