@@ -7,8 +7,8 @@
 | 구분 | URL |
 | :---: | :--- |
 | **프론트엔드** | - |
-| **백엔드** | - |
-| **AI** | https://travel-maker-ai-426313833570.asia-northeast3.run.app |
+| **백엔드** | https://travel-maker-backend-iyz3t33kda-du.a.run.app |
+| **AI** | https://travel-maker-ai-iyz3t33kda-du.a.run.app |
 
 ---
 
