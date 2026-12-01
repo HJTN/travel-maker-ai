@@ -9,6 +9,7 @@
 | **프론트엔드** | - |
 | **백엔드** | https://travel-maker-backend-iyz3t33kda-du.a.run.app |
 | **AI** | https://travel-maker-ai-iyz3t33kda-du.a.run.app |
+| **Wiki** | https://github.com/HJTN/travel-maker-ai/wiki |
 
 ---
 
@@ -26,6 +27,8 @@
 
 > 퀴즈 응답 (`quizSelections`) → 선택지 키 검증 → 컨셉 소분류 취향 프로필
 
+> 📖 자세히 보기: [Wiki · 취향 퀴즈 및 컨셉 분류](https://github.com/HJTN/travel-maker-ai/wiki/Quiz-Taxonomy)
+
 ### 2. 동행자 취향 비교 & 갈등 영역 분석
 
 * **기능 소개**
@@ -37,6 +40,8 @@
 
 > 동행자 전원 퀴즈 완료 (S08) → 참여자 취향 프로필 → 공통 취향 / 차이가 큰 취향 분류
 
+> 📖 자세히 보기: [Wiki · 동행자 취향 비교](https://github.com/HJTN/travel-maker-ai/wiki/Preference-Comparison)
+
 ### 3. LangChain 기반 여행 일정 생성
 
 * **기능 소개**
@@ -47,6 +52,8 @@
 * **처리 흐름**
 
 > 여행지·기간 + 취향 비교 결과 (+ 추가 요청사항) → LangChain 플로우 (장소 탐색 → 일정 배치 → 추천 이유 생성) → Gemini API → 일정 확인 (S10)
+
+> 📖 자세히 보기: [Wiki · LangChain 일정 생성](https://github.com/HJTN/travel-maker-ai/wiki/Itinerary-Generation)
 
 ---
 
@@ -91,6 +98,8 @@ travel-maker-ai/
 └─ README.md
 ```
 
+> 📖 자세히 보기: [Wiki · 시스템 아키텍처](https://github.com/HJTN/travel-maker-ai/wiki/Architecture)
+
 ---
 
 ## 🚀 로컬 실행 방법
@@ -130,6 +139,8 @@ GEMINI_MODEL=gemini-3.6-flash   # 선택. 기본값 gemini-3.6-flash
 python -X utf8 -m pytest -q
 uvicorn travel_ai.api:app --reload      # http://localhost:8000/docs 에서 요청·응답 형식 확인
 ```
+
+> 📖 자세히 보기: [Wiki · 로컬 개발 환경 및 테스트](https://github.com/HJTN/travel-maker-ai/wiki/Development-Guide)
 
 ---
 
@@ -203,6 +214,8 @@ uvicorn travel_ai.api:app --reload      # http://localhost:8000/docs 에서 요�
   | 503 | `LLM_UNAVAILABLE` | true | Gemini 과부하·한도 초과·타임아웃 → S09 재시도 |
   | 500 | `LLM_ERROR` | false | API 키 등 설정 문제 |
 
+> 📖 자세히 보기: [Wiki · AI API 명세서](https://github.com/HJTN/travel-maker-ai/wiki/API-Spec)
+
 ---
 
 ## ☁️ 배포 절차 (GCP Cloud Run)
@@ -259,6 +272,8 @@ curl -s localhost:8080/health   # {"status":"ok"}
 docker stop tm-ai
 ```
 
+> 📖 자세히 보기: [Wiki · Cloud Run 배포](https://github.com/HJTN/travel-maker-ai/wiki/Deployment)
+
 ---
 
 ## 📋 파이프라인 구성
@@ -267,3 +282,6 @@ docker stop tm-ai
 | :--- | :---: | :--- |
 | `S08 동행자 전원 퀴즈 완료` | AI 일정 생성 | 취향 비교 → 공통·분리·번갈아 일정 생성 |
 | `S09 재시도` / `S10 재생성` | AI 일정 재생성 | 생성에 실패했거나 사용자가 다시 요청하면 일정을 다시 생성 |
+
+> 📖 자세히 보기: [Wiki · 서비스 개요 및 사용자 플로우](https://github.com/HJTN/travel-maker-ai/wiki/Service-Overview)
+
