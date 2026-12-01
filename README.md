@@ -6,7 +6,7 @@
 
 | 구분 | URL |
 | :---: | :--- |
-| **프론트엔드** | - |
+| **프론트엔드** | https://travel-maker-nine.vercel.app |
 | **백엔드** | https://travel-maker-backend-iyz3t33kda-du.a.run.app |
 | **AI** | https://travel-maker-ai-iyz3t33kda-du.a.run.app |
 | **Wiki** | https://github.com/HJTN/travel-maker-ai/wiki |
@@ -59,13 +59,15 @@
 
 ## 🖼️ 전체 서비스 UI
 
-> {Travel Maker 메인 페이지 화면(1875x1044)}
+![Travel Maker 메인 페이지 화면](docs/assets/readme/service-ui.png)
 
 ---
 
 ## ⚙️ 시스템 아키텍처 (AI 파트)
 
-> {시스템 아키텍처 AI 부분 이미지(1875x1044)}
+![Travel Maker AI 파트 시스템 아키텍처](docs/assets/readme/ai-architecture.png)
+
+> 📖 자세히 보기: [Wiki · 시스템 아키텍처](https://github.com/HJTN/travel-maker-ai/wiki/Architecture)
 
 ## ⛏️ 기술 스택
 
